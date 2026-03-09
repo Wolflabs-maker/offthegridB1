@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WOLF LABS // Digital Detox Diagnostic</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --spotify-green: #1DB954;
+            --bg-dark: #050505;
+            --bg-panel: #121212;
+            --grey-text: #b3b3b3;
+            --error-red: #ef4444;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-image: 
+                radial-gradient(circle at 5% 5%, rgba(29, 185, 84, 0.08) 0%, transparent 40%),
+                linear-gradient(rgba(255, 255, 255, 0.01) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.01) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+        }
+
+        .tech-font { font-family: 'JetBrains Mono', monospace; }
+        .green-glow { color: var(--spotify-green); text-shadow: 0 0 15px rgba(29, 185, 84, 0.5); }
+
+        /* HUD PANELS */
+        .hud-panel {
+            background: var(--bg-panel);
+            border: 1px solid rgba(29, 185, 84, 0.2);
+            position: relative;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.9);
+            border-radius: 4px;
+        }
+
+        .hud-corner {
+            position: absolute; width: 15px; height: 15px; border-color: var(--spotify-green); border-style: solid;
+        }
+        .hud-corner.tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+        .hud-corner.tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+        .hud-corner.bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+        .hud-corner.br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+        /* INTERACTION ELEMENTS */
+        .choice-btn {
+            background: #1a1a1a;
+            border: 1px solid transparent;
+            color: var(--grey-text);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer; padding: 18px; border-radius: 4px;
+            text-align: left; font-weight: 600;
+        }
+        .choice-btn:hover:not(.disabled) { background: #222; color: white; transform: translateY(-2px); }
+        .choice-btn.selected { border-color: var(--spotify-green); background: rgba(29, 185, 84, 0.1); color: white; }
+
+        .bug-word {
+            display: inline-block;
+            padding: 4px 10px;
+            margin: 2px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        .bug-word:hover { background: rgba(255,255,255,0.1); }
+        .bug-word.selected { border-color: var(--error-red); background: rgba(239, 68, 68, 0.15); color: var(--error-red); }
+
+        .link-node {
+            background: #1a1a1a;
+            border: 1px solid rgba(255,255,255,0.05);
+            padding: 12px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 0.85rem;
+            color: var(--grey-text);
+        }
+        .link-node.selected { border-color: var(--spotify-green); background: rgba(29, 185, 84, 0.1); color: white; }
+
+        /* FEEDBACK ANIMATIONS */
+        @keyframes success-pulse {
+            0% { box-shadow: 0 0 0 0 rgba(29, 185, 84, 0.8); }
+            100% { box-shadow: 0 0 0 50px rgba(29, 185, 84, 0); }
+        }
+        .sync-active { animation: success-pulse 0.6s ease-out forwards; border-color: var(--spotify-green) !important; }
+
+        .progress-fill { background: var(--spotify-green); height: 100%; transition: width 0.6s ease; box-shadow: 0 0 10px var(--spotify-green); }
+
+        .hide { display: none !important; }
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .scanner {
+            position: fixed; top: 0; left: 0; width: 100%; height: 2px;
+            background: rgba(29, 185, 84, 0.3); animation: scan 8s linear infinite;
+            pointer-events: none; z-index: 100;
+        }
+        @keyframes scan { 0% { top: 0; } 100% { top: 100vh; } }
+
+        .starter-card {
+            background: rgba(29, 185, 84, 0.05);
+            border-left: 3px solid var(--spotify-green);
+            padding: 20px;
+            border-radius: 0 8px 8px 0;
+            margin-top: 15px;
+            text-align: left;
+        }
+
+        .boot-sequence {
+            border-left: 2px solid var(--spotify-green);
+            padding-left: 15px;
+            margin-bottom: 30px;
+            font-size: 0.7rem;
+            color: #555;
+            text-align: left;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="scanner"></div>
+
+    <!-- HEADER -->
+    <header class="max-w-6xl mx-auto w-full flex justify-between items-center mb-10 border-b border-white/5 pb-6 relative z-10">
+        <div>
+            <h1 class="text-2xl font-black italic uppercase tracking-tighter">WOLF <span class="green-glow">LABS</span></h1>
+            <p class="text-[0.6rem] tech-font text-gray-500 uppercase tracking-[0.4em]">Node: Off-Grid Survival // B1 used to/would</p>
+        </div>
+        <div class="text-right">
+            <div class="text-[0.55rem] tech-font text-gray-500 uppercase tracking-widest mb-1">Adaptation Accuracy</div>
+            <div class="text-lg font-bold tech-font green-glow" id="accuracy-display">0%</div>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto w-full flex-grow flex flex-col relative z-10">
+        
+        <!-- TABS -->
+        <div class="flex gap-4 mb-8 overflow-x-auto pb-2 scrollbar-hide">
+            <button onclick="changeNode('lab')" id="tab-lab" class="bg-white/5 border border-white/10 px-8 py-3 rounded-full text-[0.65rem] tech-font uppercase tracking-widest hover:bg-white/10 transition">01. ADAPTATION LAB</button>
+            <button onclick="changeNode('dilemma')" id="tab-dilemma" class="bg-white/5 border border-white/10 px-8 py-3 rounded-full text-[0.65rem] tech-font uppercase tracking-widest hover:bg-white/10 transition">02. OFF-GRID DILEMMAS</button>
+            <button onclick="changeNode('vault')" id="tab-vault" class="bg-white/5 border border-white/10 px-8 py-3 rounded-full text-[0.65rem] tech-font uppercase tracking-widest hover:bg-white/10 transition">03. DETOX VAULT</button>
+        </div>
+
+        <!-- LAB SECTION -->
+        <div id="section-lab" class="hud-panel p-8 md:p-14 fade-in">
+            <div class="hud-corner tl"></div><div class="hud-corner tr"></div>
+            <div class="hud-corner bl"></div><div class="hud-corner br"></div>
+
+            <div class="flex justify-between items-end mb-6">
+                <div class="text-[0.7rem] tech-font green-glow uppercase tracking-[0.2em]" id="ex-counter">EXERCISE 01/20</div>
+                <div class="text-[0.6rem] tech-font text-gray-500 uppercase tracking-widest" id="ex-mode">MODE: LOADING...</div>
+            </div>
+
+            <div class="w-full h-1 bg-white/5 mb-12 rounded-full overflow-hidden">
+                <div id="progress-bar" class="progress-fill" style="width: 5%"></div>
+            </div>
+
+            <div id="lab-container" class="min-h-[350px] flex flex-col justify-center items-center relative">
+                <div id="success-overlay" class="hide absolute inset-0 flex items-center justify-center bg-[#1DB954]/5 z-20 pointer-events-none">
+                    <div class="bg-[#1DB954] text-black font-black py-4 px-12 rounded-full text-sm uppercase tracking-widest animate-bounce">
+                        SYSTEM ADAPTED!
+                    </div>
+                </div>
+                <div id="lab-content" class="w-full text-center"></div>
+            </div>
+
+            <div class="mt-10 flex flex-col md:flex-row justify-between items-center gap-6 border-t border-white/5 pt-10">
+                <div id="undo-hint" class="text-[0.65rem] tech-font text-gray-600 uppercase italic opacity-0 transition-opacity">
+                    * Click again to undo or modify the node
+                </div>
+                <div class="flex gap-4">
+                    <button id="verify-btn" class="hide bg-[#1DB954] text-black font-black py-4 px-14 rounded-full uppercase text-xs tracking-widest hover:scale-105 transition-all shadow-[0_0_25px_rgba(29,185,84,0.4)]">Verify System</button>
+                    <button id="next-btn" onclick="nextExercise()" class="hide bg-white/5 border border-white/20 text-white font-bold py-4 px-12 rounded-full uppercase text-xs tracking-widest hover:bg-white/15 transition">Next Cycle ></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- DILEMMA SECTION -->
+        <div id="section-dilemma" class="hide hud-panel p-8 md:p-14 fade-in">
+            <div class="hud-corner tl"></div><div class="hud-corner tr"></div>
+            <div class="hud-corner bl"></div><div class="hud-corner br"></div>
+            
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-black mb-2 italic uppercase">SURVIVAL <span class="green-glow">DILEMMAS</span></h2>
+                <p class="text-xs tech-font text-gray-500 uppercase tracking-widest">Off-Grid Logic vs. Modern Comfort</p>
+            </div>
+
+            <div id="dilemma-list" class="space-y-12 max-w-2xl mx-auto"></div>
+        </div>
+
+        <!-- VAULT SECTION -->
+        <div id="section-vault" class="hide hud-panel p-8 md:p-14 fade-in">
+            <div class="hud-corner tl"></div><div class="hud-corner tr"></div>
+            <div class="hud-corner bl"></div><div class="hud-corner br"></div>
+
+            <div id="vault-list" class="space-y-6 max-w-2xl mx-auto"></div>
+        </div>
+
+    </main>
+
+    <footer class="max-w-6xl mx-auto w-full text-center mt-12 pt-8 border-t border-white/5 opacity-40">
+        <p class="text-[0.6rem] tech-font uppercase tracking-[0.6em]">Wolf Labs // Digital Nomad Adaptation // v14.0</p>
+    </footer>
+
+    <script>
+        // DATASET
+        const exercises = [
+            { 
+                id: 1, 
+                type: 'hunt', 
+                q: "FIREWALL SCAN: Detect the 'Urban Ghost' in the grammar code (Invalid Past Habit):", 
+                sentence: ["In", "the", "city,", "I", "would", "to", "scroll", "social", "media", "for", "hours."], 
+                a: 5, // 'to' is invalid after would
+                starter: "In my previous urban life, I would scroll... but now I spend my time watching the stars.",
+                feedback: "Urban habit isolated. Remember: 'Would' for past habits is NEVER followed by 'to'."
+            },
+            { 
+                id: 2, 
+                type: 'choice', 
+                q: "SYSTEM SNAPSHOT: You are building a cabin in the woods. Every morning, you fetch water from the river. How do you describe this habit?", 
+                options: ["I'm getting used to fetch water.", "I would fetch water every morning.", "I used to fetching water."], 
+                a: 1,
+                starter: "Living in nature, I would spend my mornings doing chores like...",
+                feedback: "Correct! 'Would' is perfect for repeated past actions or current habits in a narrative context."
+            },
+            { 
+                id: 3, 
+                type: 'link', 
+                q: "Synchronize the <span class='green-glow'>Past State</span> Node:", 
+                nodes: [["I"], ["used", "would"], ["to"], ["be", "being"], ["a", "the"], ["city", "digital"], ["person."]], 
+                a: ["I", "used", "to", "be", "a", "city", "person."],
+                starter: "Before I moved here, I used to be very dependent on...",
+                feedback: "Logic matched! We use 'used to' for states (like 'be'), never 'would'."
+            },
+            { 
+                id: 4, 
+                type: 'choice', 
+                q: "SYSTEM SNAPSHOT: You've been living without a fridge for 3 months. How do you feel now?", 
+                options: ["I used to no fridge.", "I'm get used to no fridge.", "I'm used to not having a fridge."], 
+                a: 2,
+                starter: "Nowadays, I am used to keeping my food in...",
+                feedback: "Perfect. 'Used to' here describes a current state of being accustomed to something."
+            },
+            { 
+                id: 5, 
+                type: 'hunt', 
+                q: "BUG DETECTOR: Identify the invalid past habit structure:", 
+                sentence: ["Before", "the", "Detox,", "I", "would", "owning", "three", "different", "smartphones."], 
+                a: 5, // would + owning -> used to + have
+                starter: "In the past, I used to own... but now I only have a compass.",
+                feedback: "Error isolated. 'Would' cannot be used with state verbs like 'own' or 'be'. Use 'used to'."
+            },
+            { 
+                id: 6, 
+                type: 'link', 
+                q: "Establish the <span class='green-glow'>Adaptation</span> Link:", 
+                nodes: [["He"], ["is"], ["getting"], ["used"], ["to"], ["waking", "wake"], ["at", "up"], ["sunrise."]], 
+                a: ["He", "is", "getting", "used", "to", "waking", "up", "at", "sunrise."],
+                starter: "When you live off-grid, you quickly get used to waking up with...",
+                feedback: "Connection established. The process of adaptation uses 'getting used to + -ing'."
+            },
+            { 
+                id: 7, 
+                type: 'choice', 
+                q: "DIAGNOSIS: You are explaining your old lifestyle to a mountain hermit. What do you say?", 
+                options: ["I used to have a 9-to-5 job.", "I would have a 9-to-5 job.", "I getting used to a 9-to-5 job."], 
+                a: 0,
+                starter: "In my old life, I used to have a very stressful job as a...",
+                feedback: "Data confirmed. 'Used to' is the standard for past states and habits."
+            },
+            { 
+                id: 8, 
+                type: 'hunt', 
+                q: "BUG DETECTOR: Identify the 'Would' limitation:", 
+                sentence: ["My", "parents", "would", "be", "very", "rich", "before", "the", "crisis."], 
+                a: 2, 
+                starter: "My family used to live in a huge apartment, but now...",
+                feedback: "Bug fixed. 'Would' cannot be used for past states like 'being rich'. Use 'used to'."
+            },
+            { 
+                id: 9, 
+                type: 'link', 
+                q: "Form the <span class='green-glow'>Inquiry</span> Node:", 
+                nodes: [["Did"], ["you"], ["use", "used"], ["to"], ["hunt"], ["your", "the"], ["food?"]], 
+                a: ["Did", "you", "use", "to", "hunt", "your", "food?"],
+                starter: "Actually, I never used to hunt, I used to buy everything at...",
+                feedback: "Inquiry valid. In questions with 'Did', the 'd' in 'used' disappears."
+            },
+            { 
+                id: 10, 
+                type: 'choice', 
+                q: "DIAGNOSIS: The silence in the mountains is deafening at first. What is the process?", 
+                options: ["You used to the silence.", "You will get used to the silence.", "You would used to the silence."], 
+                a: 1,
+                starter: "I think it takes about a month to get used to the silence of...",
+                feedback: "Analysis complete. 'Get used to' works for future adaptation as well."
+            },
+            { id: 11, type: 'hunt', q: "BUG DETECTOR: Find the process error:", sentence: ["I", "am", "used", "to", "work", "hard", "every", "day."], a: 4, feedback: "Use 'working' after 'used to' when describing a state of habit." },
+            { id: 12, type: 'link', q: "Build the <span class='green-glow'>Past Routine</span>:", nodes: [["Every"], ["winter,"], ["we"], ["would"], ["chop"], ["wood."]], a: ["Every", "winter,", "we", "would", "chop", "wood."], feedback: "Routine synchronized. 'Would' works for repeated actions." },
+            { id: 13, type: 'choice', q: "Which one describes a process of change?", options: ["I used to exercise.", "I'm used to exercising.", "I'm getting used to exercising."], a: 2, feedback: "'Getting used to' shows the transition." },
+            { id: 14, type: 'hunt', q: "BUG DETECTOR: Missing 'to' in habit:", sentence: ["They", "used", "live", "near", "the", "ocean."], a: 2, feedback: "Always 'used TO + verb'." },
+            { id: 15, type: 'link', q: "Synchronize the <span class='green-glow'>Negative State</span>:", nodes: [["I"], ["never"], ["used"], ["to"], ["like"], ["farming."]], a: ["I", "never", "used", "to", "like", "farming."], feedback: "State synchronized." },
+            { id: 16, type: 'choice', q: "DIAGNOSIS: You see a solar panel for the first time. What do you say?", options: ["I'm not used to this technology.", "I didn't used to this technology.", "I would used to this."], a: 0, feedback: "Describes a current lack of familiarity." },
+            { id: 17, type: 'hunt', q: "BUG DETECTOR: Negative 'Used to' error:", sentence: ["I", "didn't", "used", "to", "eat", "organic", "vegetables."], a: 2, feedback: "Drop the 'd' after 'didn't'." },
+            { id: 18, type: 'link', q: "Connect the <span class='green-glow'>Adaptation Outcome</span>:", nodes: [["Finally,"], ["I"], ["am"], ["used"], ["to"], ["this"], ["life."]], a: ["Finally,", "I", "am", "used", "to", "this", "life."], feedback: "Outcome synced." },
+            { id: 19, type: 'choice', q: "Which structure is more formal for past actions?", options: ["I used to read a lot.", "I would read for hours every night.", "I was get used to reading."], a: 1, feedback: "'Would' is often used in nostalgic or formal storytelling." },
+            { id: 20, type: 'hunt', q: "BUG DETECTOR: Incorrect verb form:", sentence: ["You", "will", "get", "used", "to", "have", "no", "electricity."], a: 5, feedback: "Use 'having' after 'get used to'." }
+        ];
+
+        const dilemmas = [
+            { title: "THE DIGITAL TETHER", q: "You are living off-grid but your family keeps calling you. Do you get used to ignoring them or do you install a satellite phone?", starters: ["I would probably get used to... because...", "In my opinion, having a satellite phone is..."] },
+            { title: "WINTER IS COMING", q: "It's freezing and you used to have central heating. Now you only have wood. Do you go back to the city or do you learn to chop wood in the snow?", starters: ["I've decided to... even though I used to...", "I could never get used to the cold, so..."] },
+            { title: "THE SOCIAL ISOLATION", q: "You used to have hundreds of 'friends' online. Now you only have your dog. Is this true freedom or a wasted life?", starters: ["I strongly believe that real freedom is...", "I used to think that online friends were... but now..."] }
+        ];
+
+        const vaultQuestions = [
+            { q: "What did you use to do on weekends before you had a smartphone?", s: "I used to spend my weekends..." },
+            { q: "What was the hardest thing to get used to in your current job/routine?", s: "At first, it was difficult to get used to..." },
+            { q: "If you moved to the jungle today, what would you miss the most?", s: "I would definitely miss... because I'm so used to..." },
+            { q: "Did you use to like vegetables when you were a child?", s: "Actually, I never used to like... but now..." },
+            { q: "What would you do every day if you had no internet for a month?", s: "I think I would probably start..." },
+            { q: "Is it possible to get used to living with zero waste?", s: "I believe people can get used to it if..." },
+            { q: "What kind of music did you use to listen to five years ago?", s: "Five years ago, I used to listen to..." },
+            { q: "Are you used to waking up early without an alarm clock?", s: "Yes/No, I am (not) used to..." },
+            { q: "How long does it take to get used to a new country?", s: "In my experience, it takes... to get used to..." },
+            { q: "What would your life be like if you never used social media again?", s: "If I stopped using it, my life would be..." }
+        ];
+
+        let currentIdx = 0;
+        let score = 0;
+        let selectedIndices = [];
+        let selectedBug = null;
+        let selectedChoice = null;
+
+        const labContent = document.getElementById('lab-content');
+        const verifyBtn = document.getElementById('verify-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const progressBar = document.getElementById('progress-bar');
+        const accuracyText = document.getElementById('accuracy-display');
+        const undoHint = document.getElementById('undo-hint');
+        const successOverlay = document.getElementById('success-overlay');
+        const labPanel = document.getElementById('section-lab');
+
+        function init() {
+            renderExercise();
+            renderVault();
+            renderDilemmas();
+            changeNode('lab');
+        }
+
+        function shuffle(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+
+        function renderExercise() {
+            const ex = exercises[currentIdx];
+            if (!labContent) return;
+            labContent.innerHTML = '';
+            verifyBtn.classList.add('hide');
+            nextBtn.classList.add('hide');
+            undoHint.classList.add('opacity-0');
+            successOverlay.classList.add('hide');
+            labPanel.classList.remove('sync-active');
+            
+            selectedIndices = [];
+            selectedBug = null;
+            selectedChoice = null;
+
+            document.getElementById('ex-counter').innerText = `EXERCISE ${String(ex.id).padStart(2, '0')}/20`;
+            document.getElementById('ex-mode').innerText = `MODE: ${ex.type.toUpperCase()}`;
+            progressBar.style.width = `${(currentIdx / 20) * 100}%`;
+
+            let html = ``;
+            if(currentIdx === 0) {
+                html += `
+                <div class="boot-sequence tech-font">
+                    > Initializing Digital Detox Protocol...<br>
+                    > Scanning memory fragments...<br>
+                    > Urban habit contamination detected.
+                </div>`;
+            }
+
+            html += `<h2 class="text-2xl md:text-3xl font-bold mb-10 max-w-2xl mx-auto tech-font tracking-tight uppercase">${ex.q}</h2>`;
+
+            if(ex.type === 'choice') {
+                let shuffledOptions = ex.options.map((opt, i) => ({ text: opt, originalIdx: i }));
+                shuffle(shuffledOptions);
+                html += `<div class="grid grid-cols-1 gap-4 w-full max-w-2xl mx-auto">`;
+                shuffledOptions.forEach((optObj) => {
+                    html += `<button onclick="handleChoice(${optObj.originalIdx}, this)" class="choice-btn tech-font text-center">${optObj.text}</button>`;
+                });
+                html += `</div>`;
+            } else if(ex.type === 'hunt') {
+                html += `<div class="text-3xl font-bold tracking-wide leading-relaxed">`;
+                ex.sentence.forEach((word, i) => {
+                    html += `<span onclick="handleBug(${i}, this)" class="bug-word">${word}</span>`;
+                });
+                html += `</div>`;
+            } else if(ex.type === 'link') {
+                html += `<div class="flex flex-wrap justify-center gap-6 w-full">`;
+                ex.nodes.forEach((group, gIdx) => {
+                    let shuffledGroup = group.map((node, i) => ({ text: node, originalIdx: i }));
+                    shuffle(shuffledGroup);
+                    html += `<div class="flex flex-col gap-2">`;
+                    shuffledGroup.forEach((nodeObj) => {
+                        html += `<div onclick="handleLink(${gIdx}, ${nodeObj.originalIdx}, this)" class="link-node tech-font text-center">${nodeObj.text}</div>`;
+                    });
+                    html += `</div>`;
+                });
+                html += `</div>`;
+            }
+
+            labContent.innerHTML = html;
+        }
+
+        function handleChoice(i, el) {
+            const all = document.querySelectorAll('.choice-btn');
+            if(selectedChoice === i) {
+                selectedChoice = null; el.classList.remove('selected'); verifyBtn.classList.add('hide'); undoHint.classList.add('opacity-0');
+            } else {
+                all.forEach(e => e.classList.remove('selected')); el.classList.add('selected'); selectedChoice = i;
+                verifyBtn.classList.remove('hide'); verifyBtn.onclick = verifyChoice; undoHint.classList.remove('opacity-0');
+            }
+        }
+
+        function handleBug(i, el) {
+            const all = document.querySelectorAll('.bug-word');
+            if(selectedBug === i) {
+                selectedBug = null; el.classList.remove('selected'); verifyBtn.classList.add('hide'); undoHint.classList.add('opacity-0');
+            } else {
+                all.forEach(e => e.classList.remove('selected')); el.classList.add('selected'); selectedBug = i;
+                verifyBtn.classList.remove('hide'); verifyBtn.onclick = verifyBug; undoHint.classList.remove('opacity-0');
+            }
+        }
+
+        function handleLink(gIdx, originalIdx, el) {
+            const groupEls = el.parentElement.querySelectorAll('.link-node');
+            if(selectedIndices[gIdx] === originalIdx) {
+                el.classList.remove('selected'); selectedIndices[gIdx] = undefined;
+            } else {
+                groupEls.forEach(e => e.classList.remove('selected')); el.classList.add('selected'); selectedIndices[gIdx] = originalIdx;
+            }
+            const allSet = selectedIndices.filter(x => x !== undefined).length === exercises[currentIdx].nodes.length;
+            verifyBtn.classList.toggle('hide', !allSet);
+            undoHint.classList.toggle('opacity-0', !selectedIndices.some(x => x !== undefined));
+            if(allSet) verifyBtn.onclick = verifyLink;
+        }
+
+        function verifyChoice() { finishEx(selectedChoice === exercises[currentIdx].a); }
+        function verifyBug() { finishEx(selectedBug === exercises[currentIdx].a); }
+        function verifyLink() {
+            const ex = exercises[currentIdx];
+            const isCorrect = selectedIndices.every((val, i) => val === ex.nodes[i].indexOf(ex.a[i]));
+            finishEx(isCorrect);
+        }
+
+        function finishEx(isCorrect) {
+            verifyBtn.classList.add('hide');
+            undoHint.classList.add('opacity-0');
+            const ex = exercises[currentIdx];
+
+            if(isCorrect) {
+                triggerSuccess();
+                updateAccuracy(1);
+                let feedbackHtml = `
+                    <div class="mt-8 fade-in">
+                        <div class="bg-[#1DB954]/10 border border-[#1DB954]/30 p-4 rounded text-left">
+                            <span class="text-[0.6rem] tech-font text-green-500 uppercase tracking-widest block mb-1">System Feedback:</span>
+                            <p class="text-sm text-white font-medium italic">"${ex.feedback || 'Node successfully synchronized.'}"</p>
+                        </div>
+                `;
+                if(ex.starter) {
+                    feedbackHtml += `
+                        <div class="starter-card mt-4">
+                            <span class="text-[0.6rem] tech-font text-green-500 uppercase tracking-widest block mb-2">Speaking Starter Unlocked:</span>
+                            <p class="text-sm italic text-gray-400">"> ${ex.starter}"</p>
+                        </div>
+                    `;
+                }
+                feedbackHtml += `</div>`;
+                labContent.innerHTML += feedbackHtml;
+            } else {
+                labPanel.style.borderColor = "#ef4444";
+                setTimeout(() => labPanel.style.borderColor = "rgba(29, 185, 84, 0.2)", 1000);
+            }
+            nextBtn.classList.remove('hide');
+        }
+
+        function triggerSuccess() {
+            labPanel.classList.add('sync-active');
+            successOverlay.classList.remove('hide');
+            setTimeout(() => labPanel.classList.remove('sync-active'), 600);
+        }
+
+        function updateAccuracy(pts) { score += pts; accuracyText.innerText = `${Math.round((score / 20) * 100)}%`; }
+
+        function nextExercise() {
+            currentIdx++;
+            if(currentIdx < exercises.length) renderExercise();
+            else finishLab();
+        }
+
+        function finishLab() {
+            labContent.innerHTML = `<div class="text-center py-10 fade-in"><h1 class="text-6xl font-black green-glow mb-4 tracking-tighter italic">LIFESTYLE SYNCED</h1><p class="text-gray-400 mb-10 italic">Past habits decoded. Adaptation protocols active. You are now ready for the off-grid experience.</p><button onclick="changeNode('dilemma')" class="bg-[#1DB954] text-black font-black py-5 px-14 rounded-full uppercase tracking-widest text-sm hover:scale-105 transition shadow-[0_0_30px_rgba(29,185,84,0.4)]">Initialize Dilemma Mode</button></div>`;
+            progressBar.style.width = "100%";
+        }
+
+        function renderDilemmas() {
+            const container = document.getElementById('dilemma-list');
+            if (!container) return;
+            dilemmas.forEach((d, i) => {
+                const div = document.createElement('div');
+                div.className = 'bg-white/5 border border-white/10 p-10 rounded-lg fade-in';
+                div.innerHTML = `<div class="flex items-center gap-4 mb-6"><span class="bg-[#1DB954] text-black tech-font font-bold px-3 py-1 text-xs">DILEMMA 0${i+1}</span><h3 class="text-xl font-black uppercase tracking-tight">${d.title}</h3></div><p class="text-lg text-gray-200 mb-8 leading-relaxed font-medium">${d.q}</p><div class="starter-card"><span class="text-[0.6rem] tech-font text-green-500 uppercase tracking-widest block mb-2">Speaking Starters:</span><ul class="text-sm text-gray-400 italic space-y-2">${d.starters.map(s => `<li>"> ${s}"</li>`).join('')}</ul></div>`;
+                container.appendChild(div);
+            });
+        }
+
+        function renderVault() {
+            const list = document.getElementById('vault-list');
+            if (!list) return;
+            vaultQuestions.forEach((v, i) => {
+                const item = document.createElement('div');
+                item.className = 'bg-white/5 border-l-2 border-[#1DB954] p-6 rounded-r-lg fade-in';
+                item.innerHTML = `<p class="text-gray-200 font-bold mb-4 text-lg">${v.q}</p><p class="text-[0.6rem] tech-font text-[#1DB954] uppercase tracking-widest mb-2 italic">Starter Protocol:</p><p class="text-sm text-gray-400">"${v.s}"</p>`;
+                list.appendChild(item);
+            });
+        }
+
+        function changeNode(mode) {
+            document.querySelectorAll('.hud-panel').forEach(p => p.classList.add('hide'));
+            document.querySelectorAll('button[id^="tab-"]').forEach(b => b.classList.remove('border-[#1DB954]', 'text-[#1DB954]', 'bg-white/10'));
+            const targetSection = document.getElementById(`section-${mode}`);
+            const targetTab = document.getElementById(`tab-${mode}`);
+            if (targetSection) targetSection.classList.remove('hide');
+            if (targetTab) targetTab.classList.add('border-[#1DB954]', 'text-[#1DB954]', 'bg-white/10');
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
